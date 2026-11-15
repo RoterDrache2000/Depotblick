@@ -1784,7 +1784,7 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
             </div></div>
 
         </div>
-        <p class="appver" id="appVer">Depotblick Version 73 · Stand 12.11.2026 04:39</p>
+        <p class="appver" id="appVer">Depotblick Version 74 · Stand 13.11.2026 20:17</p>
       </section>
 
       <!-- Mehr (Handy) -->
@@ -8483,13 +8483,29 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
     const c = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(sw * s)), height: Math.max(1, Math.round(sh * s)) }), g = c.getContext("2d");
     g.imageSmoothingQuality = "high"; g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height); return c;
   }
+  // Kästchen zu Zeilen: schräg fotografierte Zettel richtig zusammensetzen. Jede Zeile folgt der Neigung ihrer eigenen Wörter
+  function ppLines(src) {
+    const it = src.map((s) => { const b = s.box, xs = b.map((q) => q[0]), ys = b.map((q) => q[1]), dx = b[1][0] - b[0][0], dy = b[1][1] - b[0][1], h = (Math.hypot(b[3][0] - b[0][0], b[3][1] - b[0][1]) + Math.hypot(b[2][0] - b[1][0], b[2][1] - b[1][1])) / 2;
+      return { t: (s.text || "").replace(/[^\u0000-ɏ€„“”‚‘’–—…]/g, "").trim(), m: s.mean, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), cx: (b[0][0] + b[1][0] + b[2][0] + b[3][0]) / 4, cy: (b[0][1] + b[1][1] + b[2][1] + b[3][1]) / 4, h: Math.max(4, h), k: dx > 2 * h && Math.abs(dy / dx) < 0.4 ? dy / dx : null }; }).filter((w) => w.t);
+    const ks = it.map((w) => w.k).filter((k) => k != null).sort((a, b) => a - b), k0 = ks.length ? ks[ks.length >> 1] : 0, kOf = (w) => (w.k != null ? w.k : k0);
+    const key = (w) => w.cy - k0 * w.cx; it.sort((a, b) => key(a) - key(b));
+    const L = [];
+    for (const w of it) {
+      let best = null, bd = 1e9;
+      for (const l of L) {
+        if (l.w.some((v) => Math.min(v.x1, w.x1) - Math.max(v.x0, w.x0) > 0.3 * Math.min(v.x1 - v.x0, w.x1 - w.x0))) continue;
+        const n = l.w.reduce((a, v) => (Math.abs(v.cx - w.cx) < Math.abs(a.cx - w.cx) ? v : a)), k = (kOf(n) + kOf(w)) / 2, d = Math.abs(w.cy - (n.cy + k * (w.cx - n.cx)));
+        if (d < 0.5 * Math.min(w.h, n.h) && d < bd) { bd = d; best = l; }
+      }
+      if (best) best.w.push(w); else L.push({ w: [w] });
+    }
+    const lines = L.map((l) => { const ws = l.w.sort((a, b) => a.x0 - b.x0); return { o: ws.reduce((x, v) => x + key(v), 0) / ws.length, text: ws.map((v) => v.t).join("    "), bbox: { x0: Math.min(...ws.map((v) => v.x0)), y0: Math.min(...ws.map((v) => v.y0)), x1: Math.max(...ws.map((v) => v.x1)), y1: Math.max(...ws.map((v) => v.y1)) } }; }).sort((a, b) => a.o - b.o);
+    lines.forEach((l) => delete l.o);
+    return { it, lines };
+  }
   // Erkannte Kästchen zu Zeilen ordnen (Name links, Preis rechts gehören zusammen), im Format wie bei Tesseract
   async function ppRead(eng, cv) {
-    const r = await eng.ocr(cv);
-    const it = (r.src || []).map((s) => { const xs = s.box.map((q) => q[0]), ys = s.box.map((q) => q[1]); return { t: (s.text || "").replace(/[^\u0000-\u024F€„“”‚‘’–—…]/g, "").trim(), m: s.mean, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; }).filter((w) => w.t).sort((a, b) => a.y0 - b.y0);
-    const L = [];
-    for (const w of it) { const h = w.y1 - w.y0, c = (w.y0 + w.y1) / 2, l = L.find((l) => Math.abs(l.c - c) < Math.min(h, l.h) * 0.5); if (l) l.w.push(w); else L.push({ c, h, w: [w] }); }
-    const lines = L.sort((a, b) => a.c - b.c).map((l) => { const ws = l.w.sort((a, b) => a.x0 - b.x0); return { text: ws.map((w) => w.t).join("    "), bbox: { x0: Math.min(...ws.map((w) => w.x0)), y0: Math.min(...ws.map((w) => w.y0)), x1: Math.max(...ws.map((w) => w.x1)), y1: Math.max(...ws.map((w) => w.y1)) } }; });
+    const r = await eng.ocr(cv), { it, lines } = ppLines(r.src || []);
     const words = it.map((w) => ({ text: w.t, confidence: w.m * 100, bbox: { x0: w.x0, y0: w.y0, x1: w.x1, y1: w.y1 } }));
     return { text: lines.map((l) => l.text).join("\n"), lines, words };
   }
@@ -8541,8 +8557,9 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
     return c;
   }
   // Text auswerten: Geschäft, Datum, Summe, Artikel. Klappt für Kassenzettel und Screenshots (Überweisung, Online-Bestellung)
-  const RC_CHAINS = [["REWE", "food"], ["EDEKA", "food"], ["ALDI", "food"], ["LIDL", "food"], ["NETTO", "food"], ["PENNY", "food"], ["KAUFLAND", "food"], ["NORMA", "food"], ["TEGUT", "food"], ["GLOBUS", "food"], ["MARKTKAUF", "food"], ["BUDNI", "drug"], ["DM", "drug"], ["ROSSMANN", "drug"], ["MÜLLER", "drug"], ["ARAL", "fuel"], ["SHELL", "fuel"], ["ESSO", "fuel"], ["TOTAL", "fuel"], ["JET", "fuel"], ["AVIA", "fuel"], ["IKEA", "other"], ["OBI", "other"], ["BAUHAUS", "other"], ["HORNBACH", "other"], ["H&M", "cloth"], ["PRIMARK", "cloth"], ["C&A", "cloth"], ["ZARA", "cloth"], ["DEICHMANN", "cloth"], ["KIK", "cloth"], ["ZALANDO", "cloth"], ["ABOUT YOU", "cloth"], ["TEDI", "other"], ["ACTION", "other"], ["MEDIAMARKT", "other"], ["SATURN", "other"], ["AMAZON", "other"], ["EBAY", "other"], ["OTTO", "other"], ["TEMU", "other"], ["SHEIN", "cloth"], ["DECATHLON", "fun"], ["MCDONALD", "fun"], ["BURGER KING", "fun"], ["STARBUCKS", "fun"], ["LIEFERANDO", "fun"], ["APOTHEKE", "drug"]];
-  const RC_SKIP = /(SUMME|SUMNE|POSTEN|MWST|MUST|NETTO\s+MW|UMSATZ|VISA|MASTERCARD|MAESTRO|GIROCARD|KARTENZAHLUNG|\bEC\b|\bBAR\b|GEGEBEN|R[UÜ]CKGELD|PAYBACK|RABATTF|STEUER|TSE|BEDIENTE|DATUM|UHRZEIT|FILIALE|KASSE|BELEG|TERMINAL|TRANSAKTION|SERIEN|PR[UÜ]FWERT|VERSAND|IBAN|BIC|KONTOSTAND|EUR\s*$)/i;
+  const RC_CHAINS = [["REWE", "food"], ["EDEKA", "food"], ["ALDI", "food"], ["LIDL", "food"], ["NETTO", "food"], ["PENNY", "food"], ["KAUFLAND", "food"], ["NORMA", "food"], ["TEGUT", "food"], ["GLOBUS", "food"], ["MARKTKAUF", "food"], ["BUDNI", "drug"], ["DM", "drug"], ["ROSSMANN", "drug"], ["MÜLLER", "drug"], ["ARAL", "fuel"], ["SHELL", "fuel"], ["ESSO", "fuel"], ["TOTAL", "fuel"], ["JET", "fuel"], ["AVIA", "fuel"], ["IKEA", "other"], ["OBI", "other"], ["BAUHAUS", "other"], ["HORNBACH", "other"], ["H&M", "cloth"], ["PRIMARK", "cloth"], ["C&A", "cloth"], ["ZARA", "cloth"], ["DEICHMANN", "cloth"], ["KIK", "cloth"], ["ZALANDO", "cloth"], ["ABOUT YOU", "cloth"], ["TEDI", "other"], ["ACTION", "other"], ["MEDIAMARKT", "other"], ["SATURN", "other"], ["AMAZON", "other"], ["EBAY", "other"], ["OTTO", "other"], ["TEMU", "other"], ["SHEIN", "cloth"], ["PULL&BEAR", "cloth"], ["BERSHKA", "cloth"], ["STRADIVARIUS", "cloth"], ["MASSIMO DUTTI", "cloth"], ["MANGO", "cloth"], ["UNIQLO", "cloth"], ["TK MAXX", "cloth"], ["NEW YORKER", "cloth"], ["SNIPES", "cloth"], ["JD SPORTS", "cloth"], ["ZEEMAN", "cloth"], ["ESPRIT", "cloth"], ["S.OLIVER", "cloth"], ["TOM TAILOR", "cloth"], ["JACK & JONES", "cloth"], ["PEEK & CLOPPENBURG", "cloth"], ["BREUNINGER", "cloth"], ["GALERIA", "other"], ["THALIA", "other"], ["DOUGLAS", "drug"], ["NANU-NANA", "other"], ["DECATHLON", "fun"], ["MCDONALD", "fun"], ["BURGER KING", "fun"], ["STARBUCKS", "fun"], ["LIEFERANDO", "fun"], ["APOTHEKE", "drug"]];
+  const RC_DISP = { "PULL&BEAR": "Pull&Bear", "TK MAXX": "TK Maxx", "S.OLIVER": "s.Oliver", "JACK & JONES": "Jack & Jones", "PEEK & CLOPPENBURG": "Peek & Cloppenburg", "NANU-NANA": "Nanu-Nana", "JD SPORTS": "JD Sports" };
+  const RC_SKIP = /(SUMME|SUMNE|POSTEN|MWST|MUST|NETTO\s+MW|NETTO\s*GESAMT|NETTOBETRAG|BRUTTO|UMSATZ|VISA|MASTERCARD|MAESTRO|GIROCARD|KARTENZAHLUNG|\bEC\b|\bBAR\b|GEGEBEN|R[UÜ]CKGELD|PAYBACK|RABATTF|STEUER|TSE|BEDIENTE|DATUM|UHRZEIT|FILIALE|KASSE|BELEG|TERMINAL|TRANSAKTION|SERIEN|PR[UÜ]FWERT|VERSAND|IBAN|BIC|KONTOSTAND|EUR\s*$)/i;
   const RC_AMT = /-?\d{1,3}(?:\.\d{3})+,\d{2}(?!\d)|-?\d{1,5}[,.]\d{2}(?!\d)/g;
   const rcNum = (s) => { s = s.replace(/\s/g, ""); return parseFloat(/,\d{2}$/.test(s) ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "")); };
   const RC_MON = { jan: 1, feb: 2, mär: 3, mar: 3, märz: 3, apr: 4, mai: 5, jun: 6, jul: 7, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, dez: 12, dec: 12 };
@@ -8552,15 +8569,20 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
     // Summe: erst eindeutige Wörter, dann „Betrag“
     let total = null, totalLine = -1;
     for (const re of [/(SUMME|SUMNE|ZU ZAHLEN|GESAMT|TOTAL|ENDBETRAG|BESTELLWERT|RECHNUNGSBETRAG|ZAHLBETRAG)/i, /(BETRAG|BEZAHLT|ABGEBUCHT)/i]) {
-      lines.forEach((l, i) => { if (totalLine < 0 && re.test(l) && !/ZWISCHEN|TEILSUMME/i.test(l)) { const a = amts(l).length ? amts(l) : amts(lines[i + 1] || ""); if (a.length) { total = Math.abs(a[a.length - 1]); totalLine = i; } } });
+      lines.forEach((l, i) => { if (totalLine < 0 && re.test(l) && !/ZWISCHEN|TEILSUMME|NETTO|MWST|MW\.?ST|UST\b|STEUER/i.test(l)) { const a = amts(l).length ? amts(l) : l.replace(re, "").replace(/[^A-Za-zÄÖÜäöü]/g, "").length <= 3 ? amts(lines[i + 1] || "") : []; if (a.length) { total = Math.abs(a[a.length - 1]); totalLine = i; } } });
       if (totalLine >= 0) break;
     }
     // „SMME EUR 29,80“: Summenwort unleserlich, aber Wort + EUR + Betrag
     if (totalLine < 0) lines.forEach((l, i) => { if (totalLine < 0 && /^\W{0,3}[A-ZÄÖÜ]{2,6}\s+EUR\s*-?\d/i.test(l) && !/(VISA|MASTERCARD|MAESTRO|GIROCARD|KARTE|BAR|GEGEBEN|PAYPAL|NETTO|MWST)/i.test(l)) { const a = amts(l); if (a.length) { total = Math.abs(a[a.length - 1]); totalLine = i; } } });
-    const pay = lines.filter((l) => /(VISA|MASTERCARD|MAESTRO|GIROCARD|\bEC\b|\bBAR\b|KARTE|GEGEBEN|PAYPAL)/i.test(l)).flatMap(amts).filter((v) => v > 0);
+    const pay = lines.filter((l) => /(VISA|MASTERCARD|MAESTRO|GIROCARD|\bEC\b|\bBAR\b|KARTE|GEGEBEN|PAYPAL|ADYEN|SUMUP|ZETTLE|APPLE ?PAY|GOOGLE ?PAY)/i.test(l)).flatMap(amts).filter((v) => v > 0);
     // Gegenproben: MwSt-Zeile (Brutto = Netto + MwSt) und Zeilen wie „EUR 29,80“ vom Kartenbeleg
     const strong = []; { let bs = 0, bn = 0; lines.forEach((l) => { if (!/%/.test(l)) return; const a = amts(l.replace(/\d{1,2}[,.]\d{1,2}\s*%/, " ")).map(Math.abs); if (a.length >= 3) { const [x, y, z] = a.slice(-3); if (Math.abs(y + z - x) < 0.015 && x > 0) { bs += x; bn++; } } }); if (bn) strong.push(Math.round(bs * 100) / 100); }
     lines.forEach((l) => { if (/^\W{0,3}EUR\s*-?\d/i.test(l)) strong.push(...amts(l).map(Math.abs)); });
+    // „Netto gesamt 52,08“ und „MwSt 19 % 9,90“ in eigenen Zeilen: zusammen der Bruttobetrag
+    { const nl = lines.filter((l) => /NETTO/i.test(l) && !/%/.test(l) && amts(l).length === 1), tl = lines.filter((l) => /(MWST|MW\.?ST|\bUST\b|MEHRWERT)/i.test(l) && !/NETTO|BRUTTO/i.test(l)).map((l) => amts(l.replace(/\d{1,2}(?:[,.]\d{1,2})?\s*%/g, " "))).filter((a) => a.length === 1);
+      const br = nl.length === 1 && tl.length ? Math.round((Math.abs(amts(nl[0])[0]) + tl.reduce((x, a) => x + Math.abs(a[0]), 0)) * 100) / 100 : 0;
+      // Nur zählen, wenn der Betrag auch sonst auf dem Zettel steht (sonst war eine Ziffer falsch gelesen)
+      if (br > 0 && lines.some((l) => !/NETTO|MWST|MW\.?ST|\bUST\b|MEHRWERT/i.test(l) && amts(l).some((v) => Math.abs(Math.abs(v) - br) < 0.005))) strong.push(br); }
     const votes = (v) => pay.concat(strong).filter((x) => Math.abs(x - v) < 0.005).length;
     const cand = [...new Set(pay.concat(strong).map((v) => Math.round(v * 100) / 100))].filter((v) => v > 0).sort((a, b) => votes(b) - votes(a));
     if (cand.length && votes(cand[0]) >= 2 && (total == null || votes(total) < votes(cand[0]))) { total = cand[0]; if (totalLine < 0) totalLine = lines.findIndex((l) => amts(l).some((v) => Math.abs(Math.abs(v) - total) < 0.005)); }
@@ -8574,14 +8596,18 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
     if (!date) for (const l of lines) {
       let m = l.match(/\b(\d{1,2})[.\/](\d{1,2})[.\/](\d{4}|\d{2})\b/); if (m && (date = ok(+m[3], +m[2], +m[1]))) break;
       m = l.match(/\b(\d{4})-(\d{2})-(\d{2})\b/); if (m && (date = ok(+m[1], +m[2], +m[3]))) break;
+      m = l.match(/\b(\d{1,2})(?:\.\s?|\s)(\d{1,2})(?:\.\s?|\s)(20\d{2})\b/); if (m && /\./.test(m[0]) && (date = ok(+m[3], +m[2], +m[1]))) break;
       m = l.match(/\b(\d{1,2})\.?\s+([A-Za-zäÄ]{3,9})\.?\s+(\d{4})\b/); if (m && RC_MON[m[2].toLowerCase().slice(0, m[2].toLowerCase().startsWith("mär") ? 3 : 3)] && (date = ok(+m[3], RC_MON[m[2].toLowerCase().slice(0, 3)], +m[1]))) break;
     }
     if (!date) unsure.date = true;
     // Geschäft: bekannte Kette oder Shop, Empfänger einer Überweisung, sonst erste Zeile mit Buchstaben
     let store = "", kind = null;
     const up = (s) => s.toUpperCase().replace(/[^A-ZÄÖÜ&]/g, "");
-    const chainName = (n) => (n === "DM" ? "dm" : n.length <= 4 && !["REWE", "ALDI", "LIDL", "OTTO", "EBAY", "TEMU"].includes(n) ? n : n.split(" ").map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(" "));
-    outer: for (const l of lines.slice(0, 12)) { const t = up(l); for (const [n, k] of RC_CHAINS) { const nn = up(n); if (nn.length < 3 ? new RegExp("(^|[^A-ZÄÖÜ])" + nn + "([^A-ZÄÖÜ]|$)").test(l.toUpperCase()) && l.replace(/[^A-Za-z]/g, "").length <= 4 : t.includes(nn)) { store = n === "DM" ? "dm" : n.length <= 4 && !["REWE", "ALDI", "LIDL", "OTTO", "EBAY", "TEMU"].includes(n) ? n : n.split(" ").map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(" "); kind = k; break outer; } } }
+    const chainName = (n) => (RC_DISP[n] ? RC_DISP[n] : n === "DM" ? "dm" : n.length <= 4 && !["REWE", "ALDI", "LIDL", "OTTO", "EBAY", "TEMU"].includes(n) ? n : n.split(" ").map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(" "));
+    outer: for (const l of lines.slice(0, 12)) { const t = up(l); for (const [n, k] of RC_CHAINS) { const nn = up(n); if (nn.length < 3 ? new RegExp("(^|[^A-ZÄÖÜ])" + nn + "([^A-ZÄÖÜ]|$)").test(l.toUpperCase()) && l.replace(/[^A-Za-z]/g, "").length <= 4 : t.includes(nn)) { store = chainName(n); kind = k; break outer; } } }
+    // Logo unscharf gelesen („PULLaBEAR“): Buchstaben im Kopf mit langen Kettennamen vergleichen, höchstens zwei Zeichen anders
+    if (!store) { const lv = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+      fz: for (const l of lines.slice(0, 6)) { const t = l.toUpperCase().replace(/[^A-ZÄÖÜ]/g, ""); for (const [n, k] of RC_CHAINS) { const nn = n.replace(/[^A-ZÄÖÜ]/g, ""); if (nn.length < 7) continue; for (let a = 0; a + nn.length - 1 <= t.length; a++) for (const w of [nn.length - 1, nn.length, nn.length + 1]) { const seg = t.slice(a, a + w); if (seg.length >= nn.length - 1 && lv(seg, nn) <= (nn.length >= 9 ? 2 : 1)) { store = chainName(n); kind = k; break fz; } } } } }
     if (!store && /d\s?r[oa0]g[eaä]?r[il1t]e\s*-?\s*m[a]?rkt/i.test(lines.slice(0, 12).join(" "))) { store = "dm"; kind = "drug"; }
     if (!store && lines.slice(0, 6).some((l) => /^\W*E?DEKA\b/i.test(l))) { store = "Edeka"; kind = "food"; }
     // Logo nicht gelesen: Kette im ganzen Text oder in der Webadresse suchen (z. B. www.edeka-jensen.de)
@@ -8610,6 +8636,10 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
       if (!ms.length) { pendT = (l.match(/[A-Za-zÄÖÜäöüß]/g) || []).length >= 4 && !/\d{5,}/.test(l) ? l : null; continue; }
       if (pendT && !/[A-Za-zÄÖÜäöüß]{2,}/.test(l.slice(0, ms[ms.length - 1].index)) && !/[A-Za-zÄÖÜäöü]{4,}/.test(l)) { l = pendT + " " + l; ms = [...l.matchAll(RC_AMT)]; }
       pendT = null;
+      // Preiszeile ohne richtigen Namen („SHB 19,00 1 25,99 25,99 V“), darunter Artikelnummer und Name („10001017 0755851468102 JERSEY“)
+      { const nx = lines[i + 1] || "", h0 = l.slice(0, ms[ms.length - 1].index); if (i + 1 < end && !/[A-Za-zÄÖÜäöüß]{4,}/.test(h0) && /\d{6,}/.test(nx) && /[A-Za-zÄÖÜäöüß]{3,}/.test(nx) && !(nx.match(RC_AMT) || []).length && !RC_SKIP.test(nx)) {
+        const nm = nx.replace(/\b\d{5,}\b/g, " ").replace(/\s+/g, " ").trim(); if (/[A-Za-zÄÖÜäöüß]{3,}/.test(nm)) { const am = ms.map((x) => rcNum(x[0])), lp = am[am.length - 1], q = h0.match(/(?:^|\s)(\d{1,2})\s+\d+[,.]\d{2}\s*$/), up = am.length >= 2 ? am[am.length - 2] : 0;
+          l = (q && +q[1] > 1 && Math.abs(up * +q[1] - lp) < 0.02 ? q[1] + " x " : "") + nm + " " + l.slice(ms[ms.length - 1].index); ms = [...l.matchAll(RC_AMT)]; i++; } } }
       const m = ms[ms.length - 1], rest = l.slice(m.index + m[0].length), head = l.slice(0, m.index);
       // Rechts vom Preis darf etwas Rand-Krümel stehen („A 3“, „*B“, „Ee“), aber kein Wort
       if (/[A-Za-zÄÖÜäöü]{4,}/.test(rest) || rest.trim().length > 12 || !/[A-Za-zÄÖÜäöüß]{2,}/.test(head)) continue;
