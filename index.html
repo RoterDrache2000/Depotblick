@@ -321,6 +321,9 @@ html[data-area="budget"] .nd, html:not([data-area="budget"]) .nb { display: none
 .bcats { display: grid; }
 .bcat { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; }
 .bcat:last-child { border-bottom: 0; }
+.bcatw { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); } .bcatw:last-child { border-bottom: 0; } .bcatw .bcat { border-bottom: 0; }
+.badj { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--accent); font: 600 1.05rem var(--font-body); cursor: pointer; flex: none; } .badj:hover { background: var(--accent-soft); }
+.adjl { display: grid; } .adjl .r { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 0.86rem; } .adjl .r:last-child { border-bottom: 0; } .adjl .r .n { min-width: 0; overflow-wrap: anywhere; }
 .bcat .i { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 1.25rem; }
 .bcat .t { display: grid; gap: 6px; min-width: 0; }
 .bcat .row1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
@@ -592,10 +595,10 @@ dialog form, dialog .body { padding: 20px; display: flex; flex-direction: column
 .sp .unit:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .sp .unit span { padding: 0 10px; color: var(--muted); font-size: 0.85rem; }
 .sp .field > input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; padding: 0; border: 0; background: none; }
-.sp .sseg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); }
-.sp .sseg button { border: 0; background: transparent; padding: 7px 4px; cursor: pointer; font: inherit; font-size: 0.8rem; color: var(--muted); display: grid; gap: 0; line-height: 1.25; }
+.sp .sseg, #adjDir { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); }
+.sp .sseg button, #adjDir button { border: 0; background: transparent; padding: 7px 4px; cursor: pointer; font: inherit; font-size: 0.8rem; color: var(--muted); display: grid; gap: 0; line-height: 1.25; }
 .sp .sseg button small { font-family: var(--font-mono); font-size: 0.68rem; }
-.sp .sseg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
+.sp .sseg button[aria-pressed="true"], #adjDir button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
 .sp details.more { border-top: 1px solid var(--line); padding-top: 12px; }
 .sp details.more summary { cursor: pointer; font-size: 0.82rem; font-weight: 500; color: var(--accent); list-style: none; }
 .sp details.more summary::-webkit-details-marker { display: none; }
@@ -1784,7 +1787,7 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
             </div></div>
 
         </div>
-        <p class="appver" id="appVer">Depotblick Version 74 · Stand 13.11.2026 20:17</p>
+        <p class="appver" id="appVer">Depotblick Version 75 · Stand 01.12.2026 00:49</p>
       </section>
 
       <!-- Mehr (Handy) -->
@@ -1887,6 +1890,23 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
   </form>
 </dialog>
 
+<!-- Pocket: Betrag dazu oder weg -->
+<dialog id="dlgAdj">
+  <form method="dialog" id="adjForm" novalidate>
+    <div class="dhead"><h2 id="adjTitle">Betrag ändern</h2><button class="icon-btn" type="button" data-close aria-label="Schließen">✕</button></div>
+    <p class="note" id="adjNow" style="margin:0"></p>
+    <div class="sseg" id="adjDir" role="group" aria-label="Dazu oder weg"><button type="button" data-v="plus" aria-pressed="true">+ Dazu</button><button type="button" data-v="minus" aria-pressed="false">− Weg</button></div>
+    <div class="fields">
+      <div class="field"><label for="adjAmt">Betrag (€)</label><input id="adjAmt" inputmode="decimal" placeholder="50"></div>
+      <div class="field"><label for="adjDate">Datum</label><input id="adjDate" type="date"></div>
+      <div class="field full"><label for="adjNote">Wofür (freiwillig)</label><input id="adjNote" placeholder="z. B. Geschenk von Oma, in Urlaub umgebucht"></div>
+    </div>
+    <p class="note" id="adjHint" style="margin:0"></p>
+    <p class="err" id="adjErr" hidden></p>
+    <div id="adjListW" hidden><div class="label" style="margin-bottom:4px">Bisher dazu und weg</div><div class="adjl" id="adjList"></div></div>
+    <div class="dfoot"><button type="button" class="btn ghost" data-close>Abbrechen</button><button class="btn" type="submit">Speichern</button></div>
+  </form>
+</dialog>
 <!-- Ziel-Topf -->
 <dialog id="dlgPot">
   <form method="dialog" id="potForm" novalidate>
@@ -7993,6 +8013,8 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
     for (const sp of bData().spends) if (sp.id !== skip && sp.date >= a && sp.date < b) for (const p of sp.parts) if (p.cat === cid) s += p.amount;
     return s;
   }
+  // Von Hand dazu oder weg gebuchte Beträge (z. B. 50 € geschenkt) im Zeitraum [a, b)
+  const bAdjIn = (c, a, b) => (c.adj || []).reduce((x, j) => x + (j.date >= a && j.date < b ? +j.amount || 0 : 0), 0);
   // Stand eines Pockets im Zeitraum, der das Datum enthält; Übertrag: Rest (oder Minus) der früheren Zeiträume
   function bState(c, iso, skip) {
     if (c.free) { const st = perStart("month", iso), en = perNext("month", st), spent = bSpentIn(c.id, st, en, skip); return { free: true, st, en, label: perLabel("month", st), amt: 0, carry: 0, avail: spent, spent, left: 0, pct: 0, daysLeft: 0, perDay: null }; }
@@ -8001,15 +8023,17 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
     if (c.rollover) {
       const first = bData().spends.filter((sp) => sp.parts.some((x) => x.cat === c.id)).map((sp) => sp.date).sort()[0];
       const since = c.since ? (c.since.length === 7 ? c.since + "-01" : c.since) : null;
-      let k = perStart(p, since || first || st), n = 0; // Übertrag erst ab dem Anlegen des Pockets
-      while (k < st && n++ < 600) { const nx = perNext(p, k); carry += amt - bSpentIn(c.id, k, nx, skip); k = nx; }
+      const firstAdj = (c.adj || []).map((j) => j.date).sort()[0], from0 = since || [first, firstAdj].filter(Boolean).sort()[0] || st;
+      let k = perStart(p, from0), n = 0; // Übertrag erst ab dem Anlegen des Pockets
+      while (k < st && n++ < 600) { const nx = perNext(p, k); carry += amt + bAdjIn(c, k, nx) - bSpentIn(c.id, k, nx, skip); k = nx; }
       // Rest von vor dem Anlegen (z. B. 50 € aus dem Vormonat), zählt einmal mit
       if (+c.startAmt && st >= perStart(p, since || st)) carry += +c.startAmt;
     }
     // Mit Übertrag und Limit: der Rest sammelt sich weiter im Topf, ausgeben willst du pro Zeitraum aber nur bis zum Limit
-    const avail = amt + carry, spent = bSpentIn(c.id, st, en, skip), lim = c.rollover && +c.limit > 0 ? +c.limit : 0, cap = lim ? Math.min(lim, avail) : avail, left = cap - spent, pot = avail - spent, t = today();
+    // Was in diesem Zeitraum dazukommt, darfst du auch ausgeben: es hebt ein Limit mit an
+    const adj = bAdjIn(c, st, en), avail = amt + carry + adj, spent = bSpentIn(c.id, st, en, skip), lim = c.rollover && +c.limit > 0 ? +c.limit : 0, cap = lim ? Math.max(0, Math.min(lim + adj, avail)) : avail, left = cap - spent, pot = avail - spent, t = today();
     const daysLeft = t >= st && t < en ? Math.round(days(t, en)) : 0;
-    return { st, en, label: perLabel(p, st), amt, carry, avail, cap, lim, pot, spent, left, pct: cap > 0 ? spent / cap : spent > 0 ? 9 : 0, daysLeft, perDay: daysLeft > 0 ? left / daysLeft : null };
+    return { st, en, label: perLabel(p, st), amt, carry, adj, avail, cap, lim, pot, spent, left, pct: cap > 0 ? spent / cap : spent > 0 ? 9 : 0, daysLeft, perDay: daysLeft > 0 ? left / daysLeft : null };
   }
   const bLevel = (c, st) => (st.free ? "ok" : st.spent > st.cap + 0.005 ? "over" : st.pct * 100 >= (c.warnAt || 80) ? "warn" : "ok");
   // Vorschlag für ein Geschäft: gelernte Regel, sonst Art der Kette, sonst erstes Budget
@@ -8067,8 +8091,9 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
       if (c.free) return `<button type="button" class="bcat bfree" data-cat="${esc(c.id)}"><span class="i" style="background:color-mix(in srgb, var(${c.color || "--c8"}) 16%, transparent)">${esc(c.icon)}</span><span class="t"><span class="row1"><b>${esc(c.name)}</b><span class="num">${eur0.format(st.spent)}</span></span><span class="row2"><span class="muted">ohne Obergrenze · für alles, was in kein Pocket passt · ${esc(st.label)}</span></span></span></button>`;
       const lv = bLevel(c, st);
       const sub = st.left >= 0 ? `noch <b class="num">${eur.format(st.left)}</b>${st.perDay != null && st.left > 0 && st.daysLeft > 1 ? ` · ${st.daysLeft} Tage, etwa ${eur.format(st.perDay)} pro Tag` : ""}` : `<b class="num loss">${eur.format(-st.left)} drüber</b>`;
-      return `<button type="button" class="bcat" data-cat="${esc(c.id)}"><span class="i" style="background:color-mix(in srgb, var(${c.color || "--c1"}) 16%, transparent)">${esc(c.icon)}</span><span class="t"><span class="row1"><b>${esc(c.name)}</b><span class="num">${eur0.format(st.spent)} <span class="muted">von ${eur0.format(st.cap)}${st.lim ? " Limit" : ""}</span></span></span>${bBar(c, st)}<span class="row2">${sub}<span class="muted"> · ${esc(st.label)}</span>${st.lim ? `<span class="muted"> · im Topf ${eur0.format(st.pot)}</span>` : st.carry ? `<span class="muted"> · ${st.carry > 0 ? "+" : "−"}${eur0.format(Math.abs(st.carry))} übertragen</span>` : ""}${lv === "warn" ? ' <span class="pill warn">' + nf(0).format(st.pct * 100) + " %</span>" : ""}</span></span></button>`;
+      return `<div class="bcatw"><button type="button" class="bcat" data-cat="${esc(c.id)}"><span class="i" style="background:color-mix(in srgb, var(${c.color || "--c1"}) 16%, transparent)">${esc(c.icon)}</span><span class="t"><span class="row1"><b>${esc(c.name)}</b><span class="num">${eur0.format(st.spent)} <span class="muted">von ${eur0.format(st.cap)}${st.lim ? " Limit" : ""}</span></span></span>${bBar(c, st)}<span class="row2">${sub}<span class="muted"> · ${esc(st.label)}</span>${st.lim ? `<span class="muted"> · im Topf ${eur0.format(st.pot)}</span>` : st.carry ? `<span class="muted"> · ${st.carry > 0 ? "+" : "−"}${eur0.format(Math.abs(st.carry))} übertragen</span>` : ""}${st.adj ? `<span class="muted"> · ${st.adj > 0 ? "+" : "−"}${eur0.format(Math.abs(st.adj))} ${st.adj > 0 ? "dazu" : "weg"}</span>` : ""}${lv === "warn" ? ' <span class="pill warn">' + nf(0).format(st.pct * 100) + " %</span>" : ""}</span></span></button><button type="button" class="badj" data-adj="${esc(c.id)}" aria-label="Betrag zu ${esc(c.name)} dazu oder weg" title="Betrag dazu oder weg">±</button></div>`;
     }).join("");
+    $$("#bmCats [data-adj]").forEach((b) => b.addEventListener("click", () => openAdj(b.dataset.adj)));
     $$("#bmCats [data-cat]").forEach((b) => b.addEventListener("click", () => { S.bFilter = b.dataset.cat; location.hash = "#bausgaben"; }));
     const list = B.spends.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     $("#bmRecent").innerHTML = list.length ? list.slice(0, 6).map(bSpendRow).join("") + (list.length > 6 ? `<a class="link" href="#bausgaben" style="display:block;margin-top:8px">Alle ${list.length} Ausgaben →</a>` : "") : '<p class="hint">Noch keine Ausgaben. Fotografiere einen Kassenzettel oder trag eine Ausgabe ein.</p>';
@@ -8084,6 +8109,37 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
       : `<div class="card"><p class="hint">${B.spends.length ? "Nichts gefunden." : "Noch keine Ausgaben. Über den Kamera-Knopf liest Depotblick einen Kassenzettel ein, mit „+ Ausgabe“ trägst du eine Ausgabe ohne Zettel ein."}</p></div>`;
     bindSpRows($("#baList"));
   };
+  // ---------- Pocket: Betrag dazu oder weg ----------
+  let adjCat = null, adjDir = "plus";
+  function adjRender() {
+    const c = bCat(adjCat); if (!c) return;
+    const st = bState(c, $("#adjDate").value || today());
+    $("#adjTitle").textContent = c.icon + " " + c.name;
+    $("#adjNow").innerHTML = `Jetzt noch <b class="num">${eur.format(st.left)}</b> frei · ${esc(st.label)}`;
+    $$("#adjDir button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === adjDir)));
+    const v = eurIn($("#adjAmt").value.trim()), ok = isFinite(v) && v > 0;
+    $("#adjHint").textContent = ok ? `Danach ${adjDir === "plus" ? "noch" : "nur noch"} ${eur.format(st.left + (adjDir === "plus" ? v : -v))} frei${c.rollover ? "" : ", nur in diesem Zeitraum"}.${adjDir === "plus" && st.lim ? " Das Limit steigt in diesem Zeitraum mit." : ""}` : c.rollover ? "Der Betrag bleibt im Topf, bis du ihn ausgibst." : "Der Betrag zählt nur im Zeitraum seines Datums. Mit „Rest übertragen“ wandert er weiter.";
+    const L = (c.adj || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+    $("#adjListW").hidden = !L.length;
+    $("#adjList").innerHTML = L.slice(0, 12).map((j) => `<div class="r"><span class="num muted">${short(j.date)}</span><span class="n">${esc(j.note || (j.amount > 0 ? "dazu" : "weg"))}</span><b class="num ${j.amount > 0 ? "gain" : "loss"}">${j.amount > 0 ? "+" : "−"}${eur.format(Math.abs(j.amount))}</b><button type="button" class="icon-btn" data-adel="${esc(j.id)}" aria-label="Eintrag löschen">✕</button></div>`).join("") + (L.length > 12 ? `<p class="note">und ${L.length - 12} ältere</p>` : "");
+    $$("#adjList [data-adel]").forEach((b) => b.addEventListener("click", () => { c.adj = (c.adj || []).filter((j) => j.id !== b.dataset.adel); if (!c.adj.length) delete c.adj; bSave(); adjRender(); bRefresh(); }));
+  }
+  function openAdj(id) {
+    adjCat = id; adjDir = "plus"; $("#adjAmt").value = ""; $("#adjNote").value = ""; $("#adjDate").value = today(); $("#adjErr").hidden = true;
+    adjRender(); $("#dlgAdj").showModal(); setTimeout(() => $("#adjAmt").focus(), 50);
+  }
+  const bRefresh = () => { if (PAGE_RENDER[S.view] && /^b/.test(S.view)) PAGE_RENDER[S.view](); };
+  $$("#adjDir button").forEach((b) => b.addEventListener("click", () => { adjDir = b.dataset.v; adjRender(); }));
+  ["#adjAmt", "#adjDate"].forEach((k) => $(k).addEventListener("input", adjRender));
+  $$("[data-close]", $("#dlgAdj")).forEach((b) => b.addEventListener("click", () => $("#dlgAdj").close()));
+  $("#adjForm").addEventListener("submit", (e) => {
+    e.preventDefault(); const c = bCat(adjCat), v = eurIn($("#adjAmt").value.trim()), d = $("#adjDate").value || today();
+    if (!c) return;
+    if (!isFinite(v) || v <= 0 || v > 1e7) { $("#adjErr").textContent = "Bitte einen Betrag größer als 0 eingeben."; $("#adjErr").hidden = false; return; }
+    (c.adj = c.adj || []).push({ id: uid(), date: d, amount: Math.round((adjDir === "plus" ? v : -v) * 100) / 100, note: $("#adjNote").value.trim().slice(0, 80) || undefined });
+    bSave(); $("#dlgAdj").close(); bRefresh();
+    toast(`${adjDir === "plus" ? "+" : "−"}${eur.format(v)} ${adjDir === "plus" ? "zu" : "von"} „${c.name}“ gebucht`);
+  });
   let btBuilt = false;
   PAGE_RENDER.btoepfe = () => {
     const B = bData();
@@ -8097,6 +8153,7 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
         ${c.rollover ? `<label class="btwarn" title="Der Rest sammelt sich weiter im Topf, aber pro Zeitraum willst du nur bis hierhin ausgeben">Limit <span class="unit2"><input data-f="limit" inputmode="decimal" value="${c.limit ? nf2.format(c.limit).replace(/,00$/, "") : ""}" placeholder="kein" aria-label="Ausgabe-Limit pro Zeitraum"><span>€</span></span></label>` : ""}
         <label class="btwarn">Warnung ab <span class="unit2"><input data-f="warnAt" inputmode="numeric" value="${c.warnAt || 80}" aria-label="Warnung ab Prozent"><span>%</span></span></label>
         <span class="btcol" role="group" aria-label="Farbe">${B_COLS.map((x) => `<button type="button" data-col="${x}" aria-pressed="${x === (c.color || "--c1")}" style="background:var(${x})" aria-label="Farbe"></button>`).join("")}</span>
+        <button type="button" class="btn ghost sm" data-adjb>± Betrag${(c.adj || []).length ? " · " + c.adj.length : ""}</button>
         <span class="btmv"><button type="button" class="icon-btn" data-mv="-1" aria-label="Nach oben"${i === 0 ? " disabled" : ""}>↑</button><button type="button" class="icon-btn" data-mv="1" aria-label="Nach unten"${i === B.cats.length - 1 ? " disabled" : ""}>↓</button><button type="button" class="icon-btn" data-del aria-label="Budget löschen">✕</button></span></div></div>`).join("");
     const miss = B_SUGG.filter(([n]) => !B.cats.some((c) => c.name.toLowerCase() === n.toLowerCase()));
     $("#btSugg").innerHTML = miss.length ? `<span class="note">Vorschläge:</span>${miss.map(([n, ic, a]) => `<button type="button" class="chip" data-sg="${esc(n)}">${ic} ${esc(n)} ${a} €</button>`).join("")}` : "";
@@ -8120,6 +8177,7 @@ body, .main, .content, .page { touch-action: pan-y; max-width: 100%; }
       $$("[data-col]", card).forEach((b) => b.addEventListener("click", () => { c.color = b.dataset.col; bSave(); PAGE_RENDER.btoepfe(); }));
       $$("[data-mv]", card).forEach((b) => b.addEventListener("click", () => { const a = B.cats, i = a.indexOf(c), j = i + +b.dataset.mv; if (j < 0 || j >= a.length) return; a.splice(i, 1); a.splice(j, 0, c); bSave(); PAGE_RENDER.btoepfe(); }));
       if (c.free) return;
+      $("[data-adjb]", card).addEventListener("click", () => openAdj(c.id));
       $("[data-del]", card).addEventListener("click", () => {
         const n = B.spends.filter((s) => s.parts.some((p) => p.cat === c.id)).length;
         if (n && !confirm(`„${c.name}“ löschen? ${n} Ausgaben bleiben erhalten und stehen dann ohne Pocket da.`)) return;
